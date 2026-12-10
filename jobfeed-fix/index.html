@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fresher jobs</title>
+<meta name="description" content="Entry-level jobs in India for freshers, filterable by city and role.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f2f5f1;--card:#fff;--ink:#16213a;--muted:#5d6678;--line:#d9dfd6;--accent:#1f3fbf;--tag:#ffe08a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#10151f;--card:#18202e;--ink:#eef1f7;--muted:#9aa5b8;--line:#2a3447;--accent:#8fa8ff;--tag:#5c4a12;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:2rem;font-weight:800;line-height:1.05;margin:8px 0 4px;letter-spacing:-.02em}
+.sub{color:var(--muted);margin:0 0 16px}
+.controls{display:grid;gap:10px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:1}
+input,select{width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}
+li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+li h2{font-size:1.1rem;margin:0}
+.co{color:var(--muted);margin:2px 0 10px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.9rem;color:var(--muted)}
+.exp{background:var(--tag);color:var(--ink);border-radius:6px;padding:2px 8px;font-weight:600}
+a.apply{margin-left:auto;color:var(--accent);font-weight:600}
+.msg{padding:24px 0;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Jobs you can start with no experience</h1>
+  <p class="sub" id="count" aria-live="polite">Loading jobs…</p>
+  <div class="controls">
+    <input id="q" type="search" placeholder="Search by role, e.g. analyst" aria-label="Search by role">
+    <select id="city" aria-label="City"><option value="">All cities</option></select>
+  </div>
+  <ul id="list"></ul>
+  <p class="msg" id="empty" hidden>No jobs match. Clear the search or pick another city.</p>
+</main>
+<script>
+const ALIASES={"bangalore":"Bengaluru","gurgaon":"Gurugram","delhi":"New Delhi","navi mumbai":"Mumbai"};
+const title=s=>s.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+const normCity=c=>{c=(c||"").trim().replace(/\s+/g," ");return ALIASES[c.toLowerCase()]||title(c)};
+const minYears=e=>{e=(e||"").toLowerCase();if(/fresher|intern/.test(e))return 0;const n=e.match(/\d+/g);return n?Math.min(...n.map(Number)):null};
+const isFresher=j=>{const y=minYears(j.experience);return y!==null&&y<=1};
+const norm=s=>(s||"").trim().replace(/\s+/g," ").toLowerCase();
+const posted=j=>j.posted||j.posted_at||j.posted_on||j.date||j.date_posted||j.created_at||"";
+function clean(raw){const seen=new Set();return raw.filter(j=>{const k=[norm(j.company),norm(j.title),norm(normCity(j.city))].join("|");if(seen.has(k))return false;seen.add(k);return true})
+ .filter(isFresher).map(j=>({...j,city:normCity(j.city)})).sort((a,b)=>String(posted(b)).localeCompare(String(posted(a))))}
+const $=id=>document.getElementById(id);
+let jobs=[];
+function render(){
+  const c=$("city").value,q=$("q").value.trim().toLowerCase();
+  const rows=jobs.filter(j=>(!c||j.city===c)&&(!q||(j.title||"").toLowerCase().includes(q)));
+  $("count").textContent=rows.length+(rows.length===1?" job":" jobs")+" open to freshers";
+  $("empty").hidden=rows.length>0;
+  const ul=$("list");ul.replaceChildren(...rows.map(j=>{
+    const li=document.createElement("li");
+    const h=document.createElement("h2");h.textContent=j.title;
+    const co=document.createElement("p");co.className="co";co.textContent=j.company;
+    const m=document.createElement("div");m.className="meta";
+    const ex=document.createElement("span");ex.className="exp";ex.textContent=j.experience;
+    const ci=document.createElement("span");ci.textContent=j.city;
+    m.append(ex,ci);
+    if(j.url&&/^https?:/.test(j.url)){const a=document.createElement("a");a.className="apply";a.href=j.url;a.target="_blank";a.rel="noopener";a.textContent="Apply";m.append(a)}
+    li.append(h,co,m);return li}));
+}
+fetch("data/jobs.json").then(r=>{if(!r.ok)throw 0;return r.json()}).then(raw=>{
+  jobs=clean(raw);
+  [...new Set(jobs.map(j=>j.city))].sort().forEach(c=>$("city").add(new Option(c,c)));
+  render();
+}).catch(()=>{$("count").textContent="Couldn't load jobs. Open this page from a web server, not as a file."});
+$("q").addEventListener("input",render);$("city").addEventListener("change",render);
+</script>
+</body>
+</html>
